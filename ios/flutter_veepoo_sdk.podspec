@@ -17,8 +17,15 @@ Veepoo SDK Smartwatch for Flutter.
   s.dependency 'Flutter'
   s.platform = :ios, '12.0'
 
-  # Vendor SDK (HBandSDK/iOS_Ble_SDK): VeepooBleSDK 2.2.XX.15 + the frameworks its demo app links.
-  # VeepooBleSDK is a static archive whose swiftinterface was built with Swift 6.2.3 (needs Xcode 26.2+).
+  # Two vendor SDKs, selected at runtime with setBrand:
+  # - Veepoo (HBandSDK/iOS_Ble_SDK): VeepooBleSDK 2.2.XX.15, ABParTool, GRDFUSDK.
+  #   Static archive, swiftinterface built with Swift 6.2.3 (needs Xcode 26.2+).
+  # - Yucheng (gitee yucheng_3/ios-sdk, swift_5.10/SDK包): YCProductSDK (static, Swift 6.0.3).
+  # Both vendors ship JieLi frameworks as different builds. Only the YC builds are vendored:
+  # DFUnits, JLDialUnit, JL_BLEKit, ZipZap, and JL_HashPair / JL_OTALib / JL_AdvParse (split out of
+  # the old monolithic JL_BLEKit that Veepoo shipped). Every class and selector VeepooBleSDK,
+  # ABParTool and GRDFUSDK import from them is still defined there (checked with nm). JLAV2Lib and
+  # the RTK* frameworks from the YC package are not linked: nothing imports them.
   # Every vendor binary is arm64 device-only (no simulator slice): build and run on a real iPhone.
   s.vendored_frameworks = 'Frameworks/*.framework'
   s.dependency 'FMDB'

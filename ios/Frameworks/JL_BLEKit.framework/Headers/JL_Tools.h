@@ -122,6 +122,14 @@ typedef void(^JL_Timer_BK)(void);
 +(void)post:(NSString*)name Object:(id __nullable)object;
 
 /**
+ 发出通知事件
+ 
+ @param name 通知名字
+ @param object 传递的对象
+ @param info     传递的信息
+ */
++(void)post:(NSString*)name Object:(id __nullable)object UserInfo:(NSDictionary* __nullable)info;
+/**
  监听通知事件
  
  @param name 通知名字
@@ -342,6 +350,14 @@ typedef void(^JL_Timer_BK)(void);
  */
 +(NSData*)stringBigFileWithNeedRemoveUnnecessaryPunctuationCharactersWithString:(NSString*)name withFileNameIndex:(int)fileNameIndex;
 
+
+/// 大文件传输文件名设置
+/// Unicode编码
+/// - Parameters:
+///   - name: 文件名
+///   - fileNameIndex: index
+///   - encodeType: 编码格式
++(NSData *)stringBigFileUnicode:(NSString *)name withFileNameIndex:(int)fileNameIndex WithEncode:(NSStringEncoding) encodeType;
 /**
  * 移除不必要字符  \ / : " < > . space
  */
@@ -360,6 +376,13 @@ typedef void(^JL_Timer_BK)(void);
  *  返回时间戳（单位：秒）
  */
 +(long)dateCurrent;
+
+
+/// 把data变成LTV格式
+/// @param type 类型
+/// @param data 数据
++(NSData *)beLtv:(uint8_t)type Data:(NSData*)data;
+
 /**
  *  开启打印
  */

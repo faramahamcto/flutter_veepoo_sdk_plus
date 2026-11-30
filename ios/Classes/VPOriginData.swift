@@ -8,7 +8,12 @@ import VeepooBleSDK
 /// so they are merged per "HH:mm" slot here; a slot keeps the first value found for each field.
 enum VPOriginData {
   static func daily(day: Int, date: String, mac: String) -> [String: Any] {
-    let records = self.records(date: date, mac: mac)
+    aggregate(day: day, date: date, records: records(date: date, mac: mac))
+  }
+
+  /// `DailyHealthData` map from one day's OriginHealthData records (Android: aggregateDailyData).
+  /// Also used by the YC backend.
+  static func aggregate(day: Int, date: String, records: [[String: Any]]) -> [String: Any] {
     var hourly: [[String: Any]] = []
     for hour in 0..<24 {
       let prefix = String(format: "%02d:", hour)

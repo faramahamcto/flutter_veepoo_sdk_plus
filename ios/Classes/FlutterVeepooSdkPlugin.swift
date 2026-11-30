@@ -31,6 +31,19 @@ public class FlutterVeepooSdkPlugin: NSObject, FlutterPlugin {
     miniCheckup: miniCheckupEvents)
   private lazy var data = VPDataReader(progressEvents: originProgressEvents)
   private lazy var watchFace = VPWatchFace(progressEvents: watchFaceProgressEvents)
+  private lazy var yc = YcMethodChannelHandler(events: [
+    "scan": scanEvents, "connection": connectionEvents, "heart": heartEvents, "spoh": spohEvents,
+    "temperature": temperatureEvents, "ecg": ecgEvents, "bloodPressure": bloodPressureEvents,
+    "bloodGlucose": bloodGlucoseEvents, "bloodComponent": bloodComponentEvents, "stepData": stepDataEvents,
+    "originProgress": originProgressEvents, "bodyComponent": bodyComponentEvents, "miniCheckup": miniCheckupEvents,
+  ])
+
+  /// Active vendor SDK ("veepoo" / "yc"), set from Dart with `setBrand`; Veepoo unless told otherwise.
+  private var brand = "veepoo"
+  /// Permission / adapter calls that stay on the Veepoo path for both brands (same set as Android).
+  private static let brandAgnostic: Set<String> = [
+    "requestBluetoothPermissions", "openAppSettings", "isBluetoothEnabled", "openBluetooth", "closeBluetooth",
+  ]
 
   public static func register(with registrar: FlutterPluginRegistrar) {
     let instance = FlutterVeepooSdkPlugin()
@@ -63,6 +76,19 @@ public class FlutterVeepooSdkPlugin: NSObject, FlutterPlugin {
   public func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
     let args = call.arguments as? [String: Any] ?? [:]
     let reply = Reply(result)
+
+    if call.method == "setBrand" {
+      guard let next = (args["brand"] as? String)?.lowercased(), ["veepoo", "yc"].contains(next) else {
+        return reply.error("INVALID_ARGUMENT", "Unknown brand")
+      }
+      brand = next
+      if next == "yc" { yc.start() }
+      return reply(nil)
+    }
+    if call.method == "getBrand" { return reply(brand) }
+    if brand == "yc" && !Self.brandAgnostic.contains(call.method) {
+      return yc.handle(call, reply)
+    }
 
     switch call.method {
     // Bluetooth / connection

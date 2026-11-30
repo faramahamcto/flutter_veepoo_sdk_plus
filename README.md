@@ -671,7 +671,17 @@ await VeepooSDK.instance.setBrand(WatchBrand.yc); // default: WatchBrand.veepoo
 await VeepooSDK.instance.scanDevices();
 ```
 
-`WatchBrand.yc` (Yucheng, Android only) currently supports: scan, connect/disconnect, bind
-(connection = bound), current address/status, battery and device info. Anything else throws
-`VeepooException` (`UNSUPPORTED_BRAND`) until it is ported. Native code lives in
-`android/.../yc/YcMethodChannelHandler.kt`; results use the same maps as the Veepoo handler.
+`WatchBrand.yc` (Yucheng) is available on Android and iOS. Unsupported calls throw `VeepooException`
+(`UNSUPPORTED_BRAND`). Native code: `android/.../yc/YcMethodChannelHandler.kt` + `YcHealth.kt`, and
+`ios/Classes/YcMethodChannelHandler.swift` + `YcHealth.swift`; results use the same maps as the Veepoo handler.
+Details per method: [docs/iOS-Android-API-Mapping.md](docs/iOS-Android-API-Mapping.md#yucheng-yc-backend-on-ios).
+
+| YC feature | Android | iOS |
+|---|---|---|
+| Scan, connect / disconnect, auto-connect, connection events, bind (= connected) | ✅ | ✅ verified (E810) |
+| Battery, device info, address / status | ✅ | ✅ verified (battery) |
+| Origin data (daily / hourly), steps, step stream, sleep, HRV | ✅ | ✅ verified (history + steps) |
+| Live heart / SpO2 / BP / temperature / glucose, ECG | ✅ | ⚠️ implemented, not verified on a watch |
+| Blood component, body fat, profile, auto-measure, heart warning | ✅ | ⚠️ implemented, not verified on a watch |
+| Mini checkup, body-scan records, watch faces | ❌ | ❌ |
+| MET | ❌ (not provided by YC) | ❌ |
