@@ -568,8 +568,9 @@ internal class YcHealth(private val sink: (String) -> EventChannel.EventSink?) {
                         int(r, "hrvValue").takeIf { v -> v > 0 }?.let { v -> hrv = v }
                         val ti = int(r, "tempIntValue")
                         if (ti > 0) temp = "$ti.${int(r, "tempFloatValue")}".toDoubleOrNull()
-                        // bloodSugarValue = mmol/L * 10, measured by the watch itself (health monitoring); Veepoo reports mg/dL
-                        int(r, "bloodSugarValue").takeIf { v -> v > 0 }?.let { v -> glucose = (v / 10.0 * 18.0).toInt() }
+                        // bloodSugarValue = mmol/L * 10, measured by the watch itself (health monitoring).
+                        // Report mmol/L like the Veepoo SDK (OriginData3.bloodGlucose); the app converts to mg/dL itself.
+                        int(r, "bloodSugarValue").takeIf { v -> v > 0 }?.let { v -> glucose = Math.round(v / 10.0).toInt() }
                     }
                 }
             }
