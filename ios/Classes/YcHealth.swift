@@ -610,6 +610,8 @@ final class YcHealth {
     var heart: Int?, sys: Int?, dia: Int?, spo2: Int?
     var temp: Double?, resp: Int?, hrv: Int?, glucose: Int?
     var steps: Int?, distance: Double?, calories: Double?
+    // Blood analysis, like Veepoo's blood component: uric acid μmol/L, lipids mmol/L.
+    var uric: Double?, chol: Double?, tg: Double?, hdl: Double?, ldl: Double?
   }
 
   /// YC glucose as mmol/L. The iOS SDK already divides the raw value (mmol/L * 10, which Android's
@@ -644,8 +646,8 @@ final class YcHealth {
   private var cachedAt = Date.distantPast
   private var waiting: [([Record]) -> Void]?
 
-  /// Reads heart rate, blood pressure, sport and combined history one after another and merges
-  /// them per timestamp (Android: readRecords).
+  /// Reads heart rate, blood pressure, sport, combined and comprehensive (blood analysis) history one
+  /// after another and merges them per timestamp (Android: readRecords).
   private func readRecords(progress: @escaping (Double) -> Void = { _ in }, _ done: @escaping ([Record]) -> Void) {
     if let cached = cachedRecords, Date().timeIntervalSince(cachedAt) < Self.cacheSeconds { return done(cached) }
     if waiting != nil { waiting?.append(done); return }
@@ -662,18 +664,18 @@ final class YcHealth {
 
     history(.heartRate) { rows in
       rows.compactMap { $0 as? YCHealthDataHeartRate }.forEach { r in record(r.startTimeStamp) { $0.heart = r.heartRate } }
-      progress(0.25)
+      progress(0.2)
       self.history(.bloodPressure) { rows in
         rows.compactMap { $0 as? YCHealthDataBloodPressure }.forEach { r in
           record(r.startTimeStamp) { $0.sys = r.systolicBloodPressure; $0.dia = r.diastolicBloodPressure }
         }
-        progress(0.5)
+        progress(0.4)
         // Sport history comes in 30-minute blocks: steps, distance (m) and calories per block.
         self.history(.step) { rows in
           rows.compactMap { $0 as? YCHealthDataStep }.forEach { r in
             record(r.startTimeStamp) { $0.steps = r.step; $0.distance = Double(r.distance); $0.calories = Double(r.calories) }
           }
-          progress(0.75)
+          progress(0.6)
           // "Combined" only for what the single tables lack. Its step value repeats the 30-minute
           // block's count on every row, so it is not additive and is ignored here.
           self.history(.combinedData) { rows in
@@ -687,13 +689,27 @@ final class YcHealth {
                 if r.bloodGlucose > 0 { rec.glucose = Int(Self.glucoseMmol(r.bloodGlucose).rounded()) }
               }
             }
-            progress(1)
-            let out = records.values.sorted { $0.date < $1.date }
-            self.cachedRecords = out
-            self.cachedAt = Date()
-            let callbacks = self.waiting ?? []
-            self.waiting = nil
-            callbacks.forEach { $0(out) }
+            progress(0.8)
+            // Uric acid and blood lipids live only in the comprehensive measurement history.
+            self.history(.invasiveComprehensiveData) { rows in
+              func positive(_ v: Double) -> Double? { v > 0 ? v : nil }
+              rows.compactMap { $0 as? YCHealthDataInvasiveComprehensiveData }.forEach { r in
+                record(r.startTimeStamp) { rec in
+                  if r.uricAcid > 0 { rec.uric = Double(r.uricAcid) }
+                  if let v = positive(r.totalCholesterol) { rec.chol = v }
+                  if let v = positive(r.triglycerides) { rec.tg = v }
+                  if let v = positive(r.hdlCholesterol) { rec.hdl = v }
+                  if let v = positive(r.ldlCholesterol) { rec.ldl = v }
+                }
+              }
+              progress(1)
+              let out = records.values.sorted { $0.date < $1.date }
+              self.cachedRecords = out
+              self.cachedAt = Date()
+              let callbacks = self.waiting ?? []
+              self.waiting = nil
+              callbacks.forEach { $0(out) }
+            }
           }
         }
       }
@@ -723,6 +739,7 @@ final class YcHealth {
             "calories": r.calories.flatMap { $0 > 0 ? $0 : nil },
             "distance": r.distance.flatMap { $0 > 0 ? $0 / 1000 : nil }, // Veepoo reports km; YC reports metres
             "bloodGlucose": r.glucose, "respirationRate": r.resp, "hrvValue": r.hrv,
+            "uricAcid": r.uric, "totalCholesterol": r.chol, "triglyceride": r.tg, "hdl": r.hdl, "ldl": r.ldl,
           ])
         }
         var aggregate = VPOriginData.aggregate(day: day, date: Self.dateFormatter.string(from: from), records: dayRecords)

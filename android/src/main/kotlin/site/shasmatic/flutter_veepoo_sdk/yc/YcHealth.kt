@@ -483,6 +483,8 @@ internal class YcHealth(private val sink: (String) -> EventChannel.EventSink?) {
         var heart: Int? = null, var sys: Int? = null, var dia: Int? = null, var spo2: Int? = null,
         var temp: Double? = null, var resp: Int? = null, var hrv: Int? = null, var glucose: Int? = null,
         var steps: Int? = null, var distance: Double? = null, var calories: Double? = null,
+        // Blood analysis, like Veepoo's blood component: uric acid μmol/L, lipids mmol/L.
+        var uric: Double? = null, var chol: Double? = null, var tg: Double? = null, var hdl: Double? = null, var ldl: Double? = null,
     )
 
     /**
@@ -525,11 +527,11 @@ internal class YcHealth(private val sink: (String) -> EventChannel.EventSink?) {
 
         val recs = LinkedHashMap<Long, Rec>()
         fun rec(sec: Long): Rec { val ms = toMillis(sec); return recs.getOrPut(ms) { Rec(ms) } }
-        var pending = 4
+        var pending = 5
 
         fun oneDone() {
             pending--
-            progress(1f - pending / 4f)
+            progress(1f - pending / 5f)
             if (pending > 0) return
             val out = recs.values.sortedBy { it.ts }
             cachedRecs = out; cachedAt = now()
@@ -576,6 +578,24 @@ internal class YcHealth(private val sink: (String) -> EventChannel.EventSink?) {
             }
             oneDone()
         }
+        // Uric acid and blood lipids live only in the comprehensive measurement history (one row per
+        // measurement); lipids come as integer + fraction parts.
+        history(Constants.DATATYPE.Health_HistoryComprehensiveMeasureData) { rows ->
+            fun dec(r: Map<*, *>, key: String) =
+                "${int(r, "${key}Integer")}.${int(r, "${key}Float")}".toDoubleOrNull()?.takeIf { it > 0 }
+            rows.forEach { r ->
+                num(r, "time")?.let {
+                    rec(it.toLong()).apply {
+                        int(r, "uricAcid").takeIf { v -> v > 0 }?.let { v -> uric = v.toDouble() }
+                        dec(r, "cholesterol")?.let { v -> chol = v }
+                        dec(r, "triglycerideCholesterol")?.let { v -> tg = v }
+                        dec(r, "highLipoproteinCholesterol")?.let { v -> hdl = v }
+                        dec(r, "lowLipoproteinCholesterol")?.let { v -> ldl = v }
+                    }
+                }
+            }
+            oneDone()
+        }
     }
 
     private fun dayStart(offset: Int): Long = Calendar.getInstance().apply {
@@ -607,6 +627,8 @@ internal class YcHealth(private val sink: (String) -> EventChannel.EventSink?) {
                         "bloodOxygen" to r.spo2, "steps" to r.steps?.takeIf { it > 0 },
                         "calories" to r.calories?.takeIf { it > 0 }, "distance" to r.distance?.takeIf { it > 0 }?.div(1000.0), // Veepoo reports km; YC reports metres
                         "bloodGlucose" to r.glucose, "respirationRate" to r.resp, "hrvValue" to r.hrv,
+                        "uricAcid" to r.uric, "totalCholesterol" to r.chol, "triglyceride" to r.tg,
+                        "hdl" to r.hdl, "ldl" to r.ldl,
                     )
                 }
                 val day = aggregateDailyData(d, records) + ("dayLabel" to labels(d))
